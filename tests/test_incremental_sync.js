@@ -2,7 +2,7 @@
 // práticas §3.3 — "o passado não muda: baixe uma vez e guarde") pra Help Flag e NPS/CSAT.
 // Puro — não chama o Cockpit, só exercita transformHelpFlag/transformNpsCsat com dado sintético.
 const assert = (cond, label) => { console.log((cond ? 'PASS' : 'FAIL') + ' - ' + label); if (!cond) process.exitCode = 1; };
-const { transformHelpFlag, transformNpsCsat } = require('../lib/transforms');
+const { transformHelpFlag, transformNpsCsat, transformChurn, transformRenovacao } = require('../lib/transforms');
 
 /* ---- Help Flag ---- */
 
@@ -103,6 +103,67 @@ function npsRow(referenceDate, projectDocumentId, values, metricCreatedAt) {
   const result = transformNpsCsat(rows, previous);
   assert(result.projects.find((p) => p.id === 'p2'), '[npscsat] projeto ausente da janela estreita (p2) continua no cadastro mesclado');
   assert(result.signatures.p2 && result.signatures.p2.csat_nps_value === '2026-02-01T00:00:00Z', '[npscsat] signature de p2 não é apagado por não ter aparecido nesta janela');
+})();
+
+/* ---- Revenue Churn (correção 07/12: carga inicial + incremento, janela de 3 meses) ---- */
+
+function churnRow(name, documentId, churnDate, statuses) {
+  return { name, documentId, churnDate, statuses, fee: 1000, projectTeam: [], squad: [] };
+}
+
+// Primeira sincronização (previous=null) — processa o payload inteiro, sem olhar incrementalMonths.
+(function () {
+  const payload = { data: [churnRow('A', 'd1', '2026-01-10', 'churned')] };
+  const result = transformChurn(payload, null);
+  assert(Object.keys(result).length === 1 && result['2026-01'].length === 1, '[churn] primeira sync (sem previous) monta byMonth normalmente');
+})();
+
+// Sync incremental: mês antigo (fora da janela) preservado sem rebuscar; meses da janela são
+// SUBSTITUÍDOS pelo que veio agora — inclusive ficando vazio, se o status mudou e o projeto saiu do
+// filtro (caso BUBLU: estava em '2026-10' e sumiu ao refazer o mês).
+(function () {
+  const previous = {
+    '2026-01': [{ name: 'Velho', documentId: 'd0' }],
+    '2026-10': [{ name: 'BUBLU', documentId: 'd-bublu' }],
+    '2026-11': [{ name: 'Antigo Nov', documentId: 'd-nov' }],
+  };
+  const payload = {
+    data: [churnRow('Novo Dez', 'd-dez', '2026-12-05', 'churned')],
+    incrementalMonths: ['2026-10', '2026-11', '2026-12'],
+  };
+  const result = transformChurn(payload, previous);
+  assert(JSON.stringify(result['2026-01']) === JSON.stringify(previous['2026-01']), '[churn] mês fora da janela (Jan) preservado sem rebuscar');
+  assert(Array.isArray(result['2026-10']) && result['2026-10'].length === 0, '[churn] mês da janela sem linha nova fica vazio (BUBLU: projeto saiu do filtro ao reprocessar)');
+  assert(Array.isArray(result['2026-11']) && result['2026-11'].length === 0, '[churn] Novembro (na janela, sem churn novo) também fica vazio, não preservado do previous');
+  assert(result['2026-12'] && result['2026-12'][0].name === 'Novo Dez', '[churn] mês novo (Dez) incorporado com a linha fresca');
+})();
+
+/* ---- Renovação (correção 07/12: carga inicial + incremento, janela de 3 meses) ---- */
+
+function renovRow(name, renewalDateIso) {
+  return { name, squad: [], projectTeam: [], effectiveBookingMonths: 6, fee: 1000, renewalDateIso, daysUntilRenewal: 10, product: null };
+}
+
+(function () {
+  const payload = { data: [renovRow('A', '2026-01-10T00:00:00.000Z')] };
+  const result = transformRenovacao(payload, null);
+  assert(result.length === 1 && result[0].name === 'A', '[renovacao] primeira sync (sem previous) processa o payload inteiro');
+})();
+
+(function () {
+  const previous = [
+    { name: 'Velho Jan', renewalDate: '10/01' },
+    { name: 'Antigo Nov', renewalDate: '15/11' },
+  ];
+  const payload = {
+    data: [renovRow('Novo Dez', '2026-12-20T00:00:00.000Z')],
+    incrementalMonths: ['2026-10', '2026-11', '2026-12'],
+  };
+  const result = transformRenovacao(payload, previous);
+  assert(result.find((r) => r.name === 'Velho Jan'), '[renovacao] item fora da janela (Jan) preservado sem rebuscar');
+  assert(!result.find((r) => r.name === 'Antigo Nov'), '[renovacao] item antigo dentro da janela (Nov) é substituído, não duplicado');
+  assert(result.find((r) => r.name === 'Novo Dez'), '[renovacao] item novo (Dez) incorporado');
+  assert(result.length === 2, '[renovacao] sem duplicatas: Jan preservado + Dez novo = 2, Nov antigo removido');
 })();
 
 console.log('--- done ---');
