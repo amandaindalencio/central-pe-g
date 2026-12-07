@@ -689,9 +689,10 @@ const CHURN_MONTHS = [...MONTHS, '2026-10', '2026-11', '2026-12'];
 // meses parciais à parte, de propósito). Fica só até Outubro de propósito — Help Flag não foi incluído
 // no pedido de estender pra Novembro (09/11), só NPS & CSAT.
 const MONTHS_INCL_OCT = [...MONTHS, '2026-10'];
-// NPS & CSAT ganhou Novembro em 09/11 (pedido: "já temos respostas registradas nesse mês") — lista
-// própria, separada de MONTHS_INCL_OCT (Help Flag).
-const NPSCSAT_MONTHS = [...MONTHS, '2026-10', '2026-11'];
+// NPS & CSAT ganhou Novembro em 09/11 (pedido: "já temos respostas registradas nesse mês") e
+// Dezembro em 07/12 (mesmo motivo: respostas já registradas no mês) — lista própria, separada de
+// MONTHS_INCL_OCT (Help Flag).
+const NPSCSAT_MONTHS = [...MONTHS, '2026-10', '2026-11', '2026-12'];
 // Mês vigente calculado a cada carregamento (não mais fixo em Outubro) — assim o rótulo "(MTD)" e o
 // texto de mês parcial do Revenue Churn acompanham o calendário sozinhos daqui pra frente, sem precisar
 // de um ajuste manual toda virada de mês (pedido explícito em 02/11: "para anteciparmos os dados").
@@ -699,7 +700,7 @@ const TODAY_ISO = new Date().toISOString().slice(0,10);
 const CURRENT_MONTH_KEY = TODAY_ISO.slice(0,7);
 function prevMonthKey(m){ if(m==='2026-12') return '2026-11'; if(m==='2026-11') return '2026-10'; if(m==='2026-10') return '2026-09'; const i = MONTHS.indexOf(m); return i>0 ? MONTHS[i-1] : null; }
 function nextMonthKey(m){ const [y,mo] = m.split('-').map(Number); return new Date(Date.UTC(y,mo,1)).toISOString().slice(0,7); }
-function monthOptionsHTML(){ return `<option value="all">Geral (Jan–Nov)</option>` + NPSCSAT_MONTHS.map(m=>`<option value="${m}">${MONTH_LABEL[m]}${m===CURRENT_MONTH_KEY?' (MTD)':''}</option>`).join(''); }
+function monthOptionsHTML(){ return `<option value="all">Geral (Jan–Dez)</option>` + NPSCSAT_MONTHS.map(m=>`<option value="${m}">${MONTH_LABEL[m]}${m===CURRENT_MONTH_KEY?' (MTD)':''}</option>`).join(''); }
 function churnMonthOptionsHTML(){ return `<option value="all">Geral (Jan–Out)</option>` + CHURN_MONTHS.map(m=>`<option value="${m}">${MONTH_LABEL[m]}${m===CURRENT_MONTH_KEY?' (MTD)':''}</option>`).join(''); }
 
 /* ---- churn / downsell row accessors ---- */

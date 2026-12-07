@@ -176,15 +176,17 @@ setTimeout(()=>{
     assert(churnOpts.filter(v=>v==='2026-10').length === 1, 'churn month select still has exactly one Outubro option (no duplicate from MONTHS_INCL_OCT)');
   })();
 
-  // --- TEST: November now visible in NPS/CSAT only (09/11 — "já temos respostas registradas nesse
-  // mês"), Help Flag stays at Jan–Out on purpose since it wasn't part of this request ---
-  (function checkNovemberNpscxOnly(){
+  // --- TEST: November (09/11) and December (07/12) visible in NPS/CSAT only — "já temos respostas
+  // registradas nesse mês" each time; Help Flag stays at Jan–Out on purpose, out of scope for either ---
+  (function checkNovemberDezembroNpscxOnly(){
     const npscxOpts = Array.from(doc.getElementById('npscx-month-select').options).map(o=>o.value);
     assert(npscxOpts.includes('2026-11'), 'npscx month select includes Novembro (2026-11)');
+    assert(npscxOpts.includes('2026-12'), 'npscx month select includes Dezembro (2026-12)');
     const npscxGeral = doc.getElementById('npscx-month-select').options[0].textContent;
-    assert(npscxGeral.includes('Jan–Nov'), `npscx "Geral" option reflects the extended Jan–Nov scope (got "${npscxGeral}")`);
+    assert(npscxGeral.includes('Jan–Dez'), `npscx "Geral" option reflects the extended Jan–Dez scope (got "${npscxGeral}")`);
     const hfOpts = Array.from(doc.getElementById('hf-month-select').options).map(o=>o.value);
     assert(!hfOpts.includes('2026-11'), 'hf month select does NOT get Novembro (out of scope for this request)');
+    assert(!hfOpts.includes('2026-12'), 'hf month select does NOT get Dezembro (out of scope for this request)');
   })();
   const hfKpiAll = doc.getElementById('kpi-helpflag').innerHTML;
   fireChange('hf-month-select', '2026-01');
@@ -361,14 +363,12 @@ setTimeout(()=>{
     fireChange('churn-month-select', 'all');
   })();
 
-  // --- TEST: Help Flag/NPS month selects must NOT pick up Novembro/Dezembro — those were requested for
-  // Revenue Churn only (19/10, 02/11) ---
+  // --- TEST: Help Flag month select must NOT pick up Novembro/Dezembro — those were requested for
+  // Revenue Churn (19/10, 02/11) and NPS/CSAT (09/11, 07/12) only, never Help Flag ---
   const hfMonthOpts = Array.from(doc.getElementById('hf-month-select').options).map(o=>o.value);
   assert(!hfMonthOpts.includes('2026-11'), 'Help Flag month select does NOT get Novembro (out of scope for this request)');
   assert(!hfMonthOpts.includes('2026-12'), 'Help Flag month select does NOT get Dezembro (out of scope for this request)');
-  const npscxMonthOpts = Array.from(doc.getElementById('npscx-month-select').options).map(o=>o.value);
-  // NPS/CSAT ganhou Novembro em 09/11 (ver checkNovemberNpscxOnly acima) — só Dezembro segue fora de escopo.
-  assert(!npscxMonthOpts.includes('2026-12'), 'NPS/CSAT month select does NOT get Dezembro (out of scope for this request)');
+  // NPS/CSAT ganhou Novembro em 09/11 e Dezembro em 07/12 (ver checkNovemberDezembroNpscxOnly acima).
 
   // --- TEST: Renovação section built (28/09) using cockpit_entradas_saidas_renovacoes_query data ---
   const renovSection = doc.getElementById('section-renovacao');
