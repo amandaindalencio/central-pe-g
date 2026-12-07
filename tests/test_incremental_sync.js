@@ -105,6 +105,34 @@ function npsRow(referenceDate, projectDocumentId, values, metricCreatedAt) {
   assert(result.signatures.p2 && result.signatures.p2.csat_nps_value === '2026-02-01T00:00:00Z', '[npscsat] signature de p2 não é apagado por não ter aparecido nesta janela');
 })();
 
+// CORREÇÃO 07/12: granularity 'weekly' sozinha é um LOCF semanal — se o MESMO projeto responde 2x
+// dentro de uma mesma semana, só a amostra semanal mais recente sobrevive, e a resposta anterior some
+// silenciosamente (sintoma relatado: "aparecem menos respostas de dezembro do que de fato existe").
+// Prova abaixo: com só a linha semanal (fim de semana, já no valor mais recente), só 1 evento é
+// detectado; incluindo as linhas diárias que fetchNpsCsatHistory agora busca também (últimos 7 dias),
+// as DUAS respostas da mesma semana aparecem.
+(function () {
+  const previous = {
+    projects: [{ id: 'p1', name: 'A', squad: null, coordinator: null, status: 'active' }],
+    responses: [],
+    signatures: { p1: { csat_nps_value: '2026-11-20T00:00:00Z' } },
+  };
+  // só a amostra semanal (fim de semana), já mostrando a 2ª resposta (a 1ª nunca aparece sozinha aqui)
+  const weeklyOnly = [npsRow('2026-12-05', 'p1', { name: 'A', csat_nps_value: 8 }, { csat_nps_value: '2026-12-03T00:00:00Z' })];
+  const resultWeeklyOnly = transformNpsCsat(weeklyOnly, previous);
+  assert(resultWeeklyOnly.responses.length === 1, '[npscsat] granularity weekly sozinha perde a resposta intermediária da semana (confirma o bug antes da correção)');
+
+  // com as linhas diárias (fetchNpsCsatHistory passa a concatenar weekly + daily de 7 dias) — mesma
+  // semana, mas agora com a resposta intermediária (dia 2) visível antes da final (dia 3).
+  const weeklyPlusDaily = [
+    npsRow('2026-12-02', 'p1', { name: 'A', csat_nps_value: 5 }, { csat_nps_value: '2026-12-01T00:00:00Z' }),
+    npsRow('2026-12-05', 'p1', { name: 'A', csat_nps_value: 8 }, { csat_nps_value: '2026-12-03T00:00:00Z' }),
+  ];
+  const resultWithDaily = transformNpsCsat(weeklyPlusDaily, previous);
+  assert(resultWithDaily.responses.length === 2, '[npscsat] com a janela diária de 7 dias somada, as DUAS respostas da mesma semana são detectadas');
+  assert(resultWithDaily.responses.some((r) => r.csat_date === '2026-12-01') && resultWithDaily.responses.some((r) => r.csat_date === '2026-12-03'), '[npscsat] datas das duas respostas (01/12 e 03/12) batem com os metricCreatedAt reais, não só a última da semana');
+})();
+
 /* ---- Revenue Churn (correção 07/12: carga inicial + incremento, janela de 3 meses) ---- */
 
 function churnRow(name, documentId, churnDate, statuses) {
